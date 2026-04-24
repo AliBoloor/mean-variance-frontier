@@ -1,4 +1,12 @@
-"""Data loading, caching, and FRED integration for the mean-variance frontier dashboard."""
+"""Data access layer for the mean-variance frontier dashboard.
+
+Responsibilities in this module:
+
+- load ticker metadata from the local S&P 500 constituent file
+- fetch and cache adjusted close prices from Yahoo Finance
+- fetch and cache the 3-month Treasury rate from FRED
+- retrieve latest market caps for size filtering
+"""
 
 from __future__ import annotations
 

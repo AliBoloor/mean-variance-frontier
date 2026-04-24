@@ -1,8 +1,15 @@
 """
-Mean-Variance Efficient Frontier Dashboard
+Mean-Variance Efficient Frontier Dashboard.
 
-Interactive Streamlit app to visualize and explore the efficient frontier
-for a filtered S&P 500 universe.
+This module wires together the full Streamlit application:
+
+- load ticker metadata
+- fetch and cache prices and risk-free data
+- apply universe and data-quality filters
+- estimate expected returns and covariance
+- solve optimization problems for the frontier, minimum-variance portfolio,
+  and tangency portfolio
+- render interactive charts and summary panels
 """
 
 from __future__ import annotations
@@ -27,21 +34,25 @@ from src.ui import correlation_heatmap, frontier_chart, summary_cards, weights_b
 
 @st.cache_data(ttl=3600)
 def _load_tickers_cached() -> pd.DataFrame:
+    """Cache ticker metadata to avoid repeated disk reads during Streamlit reruns."""
     return load_tickers()
 
 
 @st.cache_data(ttl=3600)
 def _fetch_prices_cached(tickers: tuple[str], start: str) -> pd.DataFrame:
+    """Cache price retrieval across reruns for the same ticker set and start date."""
     return fetch_prices(list(tickers), start=start)
 
 
 @st.cache_data(ttl=3600)
 def _get_rf_cached(as_of: str) -> float:
+    """Cache risk-free-rate lookup keyed by as-of date."""
     return get_risk_free_rate(pd.Timestamp(as_of))
 
 
 @st.cache_data(ttl=3600)
 def _get_market_caps_cached(tickers: tuple[str], as_of: str) -> pd.Series:
+    """Cache market-cap lookup for the selected universe and as-of date."""
     return get_market_caps(list(tickers), pd.Timestamp(as_of))
 
 
@@ -55,6 +66,7 @@ def _get_previous_trading_day(d: pd.Timestamp) -> pd.Timestamp:
 
 
 def main() -> None:
+    """Render the Streamlit dashboard and execute the end-to-end analytics flow."""
     st.set_page_config(page_title="Mean-Variance Frontier", page_icon="📈", layout="wide")
     st.title("Mean-Variance Efficient Frontier Dashboard")
 

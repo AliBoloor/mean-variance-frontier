@@ -1,24 +1,81 @@
 # Mean-Variance Efficient Frontier Dashboard
 
-An interactive Python dashboard to visualize and explore the mean-variance efficient frontier for a filtered S&P 500 stock universe.
+Interactive Streamlit application for exploring mean-variance portfolio construction on a filtered S&P 500 universe. The app pulls market data, estimates expected returns and covariance, solves constrained portfolio optimization problems, and visualizes the resulting efficient frontier.
 
-## Features
+## What This Project Does
 
-- **Universe**: S&P 500 constituents with GICS sector/industry filters and market-cap size buckets
-- **Data**: Adjusted close daily prices (2000–present) from Yahoo Finance, cached locally in Parquet
-- **Risk-free rate**: FRED DGS3MO (3-month Treasury) via pandas-datareader
-- **Optimization**: cvxpy-based QP for min-variance, efficient frontier, and tangency (max-Sharpe) portfolios
-- **Estimators**: Ledoit-Wolf vs sample covariance; sample mean vs EWMA mean
-- **Views**: Efficient frontier chart, portfolio weights bar chart, correlation heatmap, summary cards
+Given a selected stock universe and estimation window, the app:
 
-## Setup
+- loads S&P 500 ticker metadata with GICS sector and sub-industry labels
+- downloads and caches adjusted close price history from Yahoo Finance
+- computes daily log returns over the selected horizon
+- filters assets by data coverage and market-cap size
+- estimates annualized expected returns and a covariance matrix
+- solves for:
+  - the minimum-variance portfolio
+  - a grid of efficient-frontier portfolios
+  - the tangency portfolio (maximum Sharpe ratio relative to the risk-free rate)
+- visualizes the results in an interactive dashboard
 
-### 1. Create a virtual environment (recommended)
+This makes it useful both as a portfolio analytics demo and as a compact reference implementation of classical mean-variance optimization in Python.
+
+## Core Features
+
+- `Streamlit` dashboard with a single-file entrypoint in `app.py`
+- S&P 500 universe filtering by sector, sub-industry, and market-cap bucket
+- Price and rate caching in local parquet files for faster reruns
+- Expected return estimators:
+  - sample mean
+  - EWMA mean
+- Covariance estimators:
+  - sample covariance
+  - Ledoit-Wolf shrinkage
+- Portfolio constraints:
+  - long-only with per-asset weight caps
+  - optional shorting with an absolute leverage cap
+- Visualization:
+  - efficient frontier
+  - asset risk/return scatter
+  - minimum-variance and tangency portfolios
+  - selected-portfolio weight chart
+  - correlation heatmap
+
+## Data Sources
+
+- `Yahoo Finance` via `yfinance`
+  - adjusted close price history
+  - latest market capitalization values used for size filtering and top-N selection
+- `FRED` via `pandas-datareader`
+  - `DGS3MO`, the 3-month Treasury constant maturity rate, used as the risk-free rate
+- Local metadata file:
+  - `data/sp500_tickers.csv`
+
+Important implementation detail: market capitalization is not historical. The app uses the latest value returned by Yahoo Finance, even when the selected as-of date is in the past.
+
+## Modeling Assumptions
+
+- returns are daily log returns
+- expected returns are annualized by multiplying daily means by `252`
+- volatility is annualized by multiplying daily standard deviation by `sqrt(252)`
+- covariance is estimated from daily returns
+- the optimization enforces full investment: portfolio weights sum to `1`
+- in shorting mode, exposure is bounded by `sum(abs(weights)) <= leverage_cap`
+
+These choices are standard for a teaching/demo tool, but they materially affect results. The app is best treated as an exploratory analytics interface, not production portfolio construction infrastructure.
+
+## Quick Start
+
+### 1. Create and activate a virtual environment
 
 ```bash
-python -m venv venv
-source venv/bin/activate   # Linux/macOS
-# or: venv\Scripts\activate   # Windows
+python -m venv .venv
+source .venv/bin/activate
+```
+
+On Windows:
+
+```bash
+.venv\Scripts\activate
 ```
 
 ### 2. Install dependencies
@@ -27,74 +84,141 @@ source venv/bin/activate   # Linux/macOS
 pip install -r requirements.txt
 ```
 
-### 3. Ticker metadata
+### 3. Ensure ticker metadata exists
 
-Ensure `data/sp500_tickers.csv` exists. The project includes a download step; if missing, fetch from:
+The app expects:
 
+```text
+data/sp500_tickers.csv
 ```
-https://raw.githubusercontent.com/datasets/s-and-p-500-companies/master/data/constituents.csv
-```
 
-and save as `data/sp500_tickers.csv`. Expected columns: `Symbol`, `Security`, `GICS Sector`, `GICS Sub-Industry`.
+Required columns:
 
-### 4. (Optional) FRED API
+- `Symbol`
+- `Security`
+- `GICS Sector`
+- `GICS Sub-Industry`
 
-`pandas_datareader` fetches FRED data without an API key. If rate-limited, you can use `fredapi` with a free FRED API key and adjust `src/data.py` accordingly.
+If the file is missing, you can download a compatible constituent list from:
 
-## Run
+`https://raw.githubusercontent.com/datasets/s-and-p-500-companies/master/data/constituents.csv`
+
+and save it as `data/sp500_tickers.csv`.
+
+### 4. Run the app
 
 ```bash
 streamlit run app.py
 ```
 
-Or, if `streamlit` is not on your PATH:
+If `streamlit` is not on your shell path:
 
 ```bash
 python -m streamlit run app.py
 ```
 
-The app will open in your browser. On first run it will fetch price data and cache it under `data/`.
+On first launch, the app will fetch remote market data and write local cache files under `data/`.
 
-## Controls
+## Using The Dashboard
 
-| Control | Description |
-|--------|-------------|
-| **GICS Sector / Sub-Industry** | Filter tickers by sector/industry (handles missing values) |
-| **Market Cap Size** | Small (<$2B), Mid ($2–10B), Large (>$10B) |
-| **Horizon** | Trailing window: 1m, 3m, 6m, 1y, 5y |
-| **As-of Date** | Snap to previous trading day |
-| **Long-only** | Enforce non-negative weights (default ON) |
-| **Max weight per asset** | Cap per-asset weight (default 5%) |
-| **Allow shorting** | Enable negative weights with leverage cap |
-| **Covariance** | Ledoit-Wolf (default) or sample |
-| **Mean** | Sample (default) or EWMA |
-| **Top-N** | Limit universe to top-N by market cap (default 100) |
-| **Coverage** | Min % of days with valid prices (default 80%) |
+### Universe Filters
 
-## Outputs
+- `GICS Sector`: include one or more sectors, or leave on `(All)`
+- `GICS Sub-Industry`: narrower industry-level filtering
+- `Market Cap Size`: `Small`, `Mid`, `Large`
+- `Top-N by market cap`: keeps the largest names after filtering
+- `Min data coverage`: drops assets with too many missing observations in the selected return window
 
-- **Main chart**: Efficient frontier curve, individual assets, min-variance and tangency portfolios, selectable frontier point
-- **Portfolio weights**: Bar chart for the selected frontier point
-- **Correlation heatmap**: Return correlations (top 50 assets by variance for readability)
-- **Summary cards**: Number of assets, window dates, risk-free rate, estimators, constraints
+### Time Window
 
-## Project structure
+- `Horizon`: one of `1m`, `3m`, `6m`, `1y`, `5y`
+- `As-of Date`: automatically rolled back to the previous business day
 
-```
+### Optimization Controls
+
+- `Portfolio type`
+  - `Long-only`
+  - `Allow shorting`
+- `Max weight per asset (%)`: upper bound applied to each name
+- `Leverage cap`: available when shorting is enabled
+
+### Estimator Controls
+
+- `Covariance`
+  - `Ledoit-Wolf`
+  - `Sample`
+- `Mean`
+  - `Sample`
+  - `EWMA`
+- `EWMA span (days)`: only shown when the EWMA mean is selected
+
+## Output Panels
+
+- `Efficient Frontier`
+  - frontier portfolios across a target-return grid
+  - individual assets plotted as risk/return points
+  - minimum-variance portfolio
+  - tangency portfolio
+  - selected frontier point
+- `Portfolio Weights`
+  - weights for the selected frontier point
+- `Return Correlation`
+  - capped to the top 50 assets by realized volatility for readability
+- `Summary Cards`
+  - asset count, window, risk-free rate, estimators, and portfolio constraints
+
+## Project Layout
+
+```text
 mean-variance-frontier/
-├── app.py              # Streamlit entrypoint
-├── requirements.txt
+├── app.py
 ├── README.md
+├── requirements.txt
 ├── data/
-│   ├── sp500_tickers.csv   # S&P 500 constituents + GICS
-│   ├── prices.parquet     # Cached Yahoo prices
-│   └── dgs3mo.parquet     # Cached FRED DGS3MO
+│   └── sp500_tickers.csv
 └── src/
-    ├── data.py         # Price fetching, caching, FRED, metadata
-    ├── returns.py      # Log returns, estimators (LW, EWMA)
-    ├── optimizer.py    # cvxpy QP, frontier, tangency
-    └── ui.py           # Plotly charts, summary cards
+    ├── __init__.py
+    ├── data.py
+    ├── optimizer.py
+    ├── returns.py
+    └── ui.py
 ```
+
+Module responsibilities:
+
+- `app.py`: Streamlit entrypoint and end-to-end orchestration
+- `src/data.py`: ticker loading, price download, caching, risk-free-rate lookup, market-cap lookup
+- `src/returns.py`: return calculation and estimator logic
+- `src/optimizer.py`: constrained quadratic optimization with `cvxpy`
+- `src/ui.py`: Plotly figure builders and Streamlit summary cards
+
+## Cache Files
+
+During normal use, the app may create:
+
+- `data/prices.parquet`
+- `data/dgs3mo.parquet`
+
+These are local caches and can be deleted safely if you want the app to refetch fresh data.
+
+## Failure Modes And Limitations
+
+- remote data providers can fail, throttle, or return partial data
+- historical constituent membership is not modeled; the universe uses the current constituent file
+- market-cap filters use latest available values, not point-in-time values
+- optimization can become infeasible under tight weight caps or aggressive filters
+- sample estimates can be unstable for short windows or small universes
+- if FRED retrieval fails, the app falls back to `0.0` as the risk-free rate
+
+## Development Notes
+
+The codebase is intentionally compact. If you want to extend it, high-value next steps are:
+
+- add tests around estimator and optimizer behavior
+- make data sources configurable
+- persist point-in-time constituent snapshots
+- add transaction-cost or turnover-aware constraints
+- support alternative expected-return models
 
 ## License
 

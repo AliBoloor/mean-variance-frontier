@@ -1,4 +1,11 @@
-"""Returns computation and estimators for the mean-variance frontier."""
+"""Return engineering and statistical estimators used by the optimizer.
+
+The dashboard works from daily log returns, then derives:
+
+- expected return estimates
+- covariance estimates
+- coverage-based asset filtering
+"""
 
 from __future__ import annotations
 

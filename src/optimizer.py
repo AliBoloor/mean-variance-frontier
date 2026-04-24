@@ -1,4 +1,9 @@
-"""Portfolio optimization via cvxpy for the mean-variance efficient frontier."""
+"""Constrained portfolio optimization routines built on top of cvxpy.
+
+The functions in this module operate on annualized expected returns and a
+daily covariance matrix, returning portfolio weights plus derived return and
+volatility statistics.
+"""
 
 from __future__ import annotations
 

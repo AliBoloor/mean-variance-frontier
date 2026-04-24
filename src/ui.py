@@ -1,4 +1,4 @@
-"""Streamlit UI components for the mean-variance frontier dashboard."""
+"""Plotly and Streamlit presentation helpers for the dashboard."""
 
 from __future__ import annotations
 
